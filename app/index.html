@@ -510,7 +510,7 @@ button.lgv:focus-visible{outline:2px solid var(--accent)}
 .lgsubbtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:700}
 .lgsubs li span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Noms de la légende en entier, sur plusieurs lignes si besoin (« dans le secteur de la musique ») ; nombres et pourcentages alignés sur la première ligne */
-.legendbox :is(.lgl,.lgsubs li span:first-child){white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.3}
+.legendbox :is(.lgl,.lgsubs li span:first-child){white-space:normal;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto;text-overflow:clip;line-height:1.3}
 .legendbox :is(.lg,.lgg,.lgv){align-items:baseline}
 .legendbox .lg .dot,.legendbox .lgv .dot{align-self:flex-start;margin-top:.3em}
 .lg .n{color:var(--muted)}
@@ -684,7 +684,17 @@ button.lk{border:0;background:none;font:inherit;font-weight:700;font-size:13px;c
   .zoombar{top:12px;bottom:auto;right:12px}
   .zoombar .zin,.zoombar .zout{display:none}
   .legendbox{right:12px;left:auto;bottom:16px;max-width:calc(100% - 160px)}
-  .legendbox li:nth-child(n+5){display:none}
+  /* 4 lignes principales au plus ; les filiales d’un groupe déplié restent toutes visibles */
+  .legendbox .lgbody > ul > li:nth-child(n+5){display:none}
+  /* Légende étroite (242 px) : colonnes de nombres resserrées pour laisser la place aux noms, qui passent à la ligne entre deux mots */
+  .legendbox :is(.lg,.lgg,.lgv,.lgsubbtn){gap:6px}
+  .legendbox :is(.lgg,.lgv,.lgsubbtn,.lg) .n{min-width:22px}
+  .legendbox :is(.lgg,.lgv,.lgsubbtn,.lg) .pct{width:36px}
+  .legendbox .lgsubs{margin-left:4px;padding-left:14px}
+  /* Jamais sous le bouton plein écran (en haut à droite) : hauteur bornée, sa liste défile */
+  .legendbox:not([hidden]){display:flex;flex-direction:column;max-height:calc(100% - 84px)}
+  .legendbox > *{flex:none}
+  .legendbox > .lgbody{flex:0 1 auto;min-height:0;max-height:none}
   /* Fiche ouverte sur téléphone : elle occupe le bas de l’écran ; le bouton Filtres la masquerait et la légende (déjà détaillée
      dans la fiche) chevaucherait les boutons du haut */
   .canvas.has-drawer .legendbox{display:none}
