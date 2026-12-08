@@ -460,7 +460,7 @@ button.lg:hover{background:var(--surface-2)}
 .lg .pct{background:none;padding:0;min-width:34px;text-align:right}
 /* Légende jamais sous les boutons + − et plein écran (iPad couché, petit portable) : sa liste défile */
 @media (min-width:761px) and (min-height:501px){.legendbox:not([hidden]){display:flex;flex-direction:column;max-height:calc(100% - 184px)}.legendbox > *{flex:none}.legendbox > .lgbody{flex:0 1 auto;min-height:0}}
-@media (min-width:761px) and (min-height:501px){.legendbox{min-width:240px}.legendbox:has(.lgg){width:340px;max-width:calc(100% - 32px)}}
+@media (min-width:761px) and (min-height:501px){.legendbox{min-width:240px}.legendbox:is(:has(.lgg),:has(.lgx)){width:340px;max-width:calc(100% - 32px)}}
 /* Fiche ouverte : la légende se décale à gauche de la fiche pour rester visible */
 .legendbox{transition:right .22s ease}
 .canvas.has-drawer .legendbox{right:min(406px, calc(100% - 260px))}
@@ -473,8 +473,8 @@ button.lg:hover{background:var(--surface-2)}
 .lgwrap{display:flex;flex-wrap:wrap;align-items:flex-start}
 .lgg .lgchev{flex:none;width:22px;height:14px;position:relative;margin-left:-8px}
 /* Légende en arbre : mêmes colonnes à tous les niveaux (nombre, pourcentage, chevron) pour aligner les chiffres */
-.legendbox :is(.lgg,.lgv,.lgsubbtn) .n{flex:none;min-width:40px;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
-.legendbox :is(.lgg,.lgv,.lgsubbtn) .pct{flex:none;width:44px;min-width:0;text-align:right;background:none;padding:0;font-variant-numeric:tabular-nums}
+.legendbox :is(.lgg,.lgv,.lgsubbtn,.lg) .n{flex:none;min-width:40px;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.legendbox :is(.lgg,.lgv,.lgsubbtn,.lg) .pct{flex:none;width:44px;min-width:0;text-align:right;background:none;padding:0;font-variant-numeric:tabular-nums}
 .lgxsp{flex:none;width:22px}
 .lgrest{flex-basis:100%;min-width:0}
 .lgmore{display:flex;gap:14px;flex-wrap:wrap;padding:4px 6px 6px 30px}
@@ -4150,14 +4150,16 @@ function updateLegend(vis){
   const shown = sortDesc(perHub ? [...counts.keys()] : colorDomain.filter(v => counts.get(v)), counts);
   const max = legendAll ? 999 : 8;
   const maxL = d3.max(shown, v => counts.get(v)) || 1;
+  /* Une ligne a un chevron : les autres gardent sa place, pour que nombres et pourcentages restent en colonne */
+  const anySubs = state.colorBy === 'company' && shown.slice(0, max).some(v => entitiesOf(base.filter(c => coOf(c) === v)).length > 1);
   $('#legend').innerHTML = `<button class="lgtoggle" type="button" data-act="legend" aria-expanded="${!legendCollapsed}"><span>${EN ? `${state.groupBy !== state.colorBy ? 'Color and clusters' : 'Color'}: ${cdim.label.toLowerCase()}` : `${state.groupBy !== state.colorBy ? 'Couleur et grappes' : 'Couleur'}&nbsp;: ${cdim.label.toLowerCase()}`}</span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="width:16px;height:16px"><path d="M6 9l6 6 6-6"/></svg></button><div class="lgbody"${legendCollapsed ? ' hidden' : ''}>${state.groupBy !== state.colorBy ? `<p class="more" style="margin:0 6px 6px">${L('Une grappe par valeur autour de chaque groupe : la plus petite à midi, puis de plus en plus grosses dans le sens horaire', 'One cluster per value around each group: the smallest at 12 o’clock, then larger and larger clockwise')}</p>` : ''}<ul>${shown.slice(0, max).map(v => {
     const inner = `<span class="fbar" style="width:calc((100% - 12px) * ${Math.max(0.02, counts.get(v) / maxL).toFixed(3)});background:${dotOf(v)}"></span><span class="dot" style="background:${dotOf(v)}"></span><span class="lgl">${fl(v, state.colorBy)}${esc(dv(v))}</span><span class="n">${counts.get(v)}</span><span class="pct">${pct(counts.get(v), base.length)}</span>`;
     const row = canFilter && v !== colorOther ? `<button type="button" class="lg${sel.size && !sel.has(v) ? ' off' : ''}" data-k="${state.colorBy}" data-v="${esc(v)}" aria-pressed="${state.include[state.colorBy].has(v)}" title="${EN ? `Add or remove ${esc(dv(v))} from the filter` : `Ajouter ou retirer ${esc(v)} du filtre`}">${inner}</button>` : `<span class="lg">${inner}</span>`;
     /* Groupe qui réunit plusieurs entités : un chevron déplie ses filiales */
     const subs = state.colorBy === 'company' ? entitiesOf(base.filter(c => coOf(c) === v)) : [];
-    if(subs.length < 2) return `<li>${row}</li>`;
+    if(subs.length < 2) return anySubs ? `<li class="lgwrap">${row}<span class="lgxsp"></span></li>` : `<li>${row}</li>`;
     const open = legendOpen.has(v);
-    return `<li class="lgwrap">${row}<button type="button" class="lgx" data-act="lgsub" data-v="${esc(v)}" aria-expanded="${open}" aria-label="${EN ? `${open ? 'Collapse' : 'Expand'} ${esc(dv(v))}’s entities` : `${open ? 'Replier' : 'Déplier'} les entités de ${esc(v)}`}"></button>${open ? `<ul class="lgsubs">${subs.map(([k, n]) => subLi(k, n)).join('')}</ul>` : ''}</li>`;
+    return `<li class="lgwrap">${row}<button type="button" class="lgx" data-act="lgsub" data-v="${esc(v)}" aria-expanded="${open}" aria-label="${EN ? `${open ? 'Collapse' : 'Expand'} ${esc(dv(v))}’s entities` : `${open ? 'Replier' : 'Déplier'} les entités de ${esc(v)}`}"></button>${open ? `<ul class="lgsubs">${subs.map(([k, n]) => subLi(k, n, base.length)).join('')}</ul>` : ''}</li>`;
   }).join('')}</ul>${shown.length > 8 ? `<p class="more"><button class="linkbtn" type="button" data-act="legendall">${legendAll ? L('Réduire la liste', 'Show less') : (shown.length === 9 ? L('Voir l’autre', 'Show the other one') : L(`Voir les ${shown.length - 8} autres`, `Show ${shown.length - 8} more`))}</button></p>` : ''}${sel.size ? `<p class="more"><button class="linkbtn" type="button" data-cleark="${state.colorBy}">${L('Tout afficher', 'Show all')}</button></p>` : ''}<p class="more" style="margin:8px 6px 0">${L('Jauge et teinte d’un groupe : sa part des contacts affichés', 'A group’s gauge and shade: its share of the contacts shown')}</p></div>`;
   addPaysNote(vis);
   $('#legend').hidden = !base.length;

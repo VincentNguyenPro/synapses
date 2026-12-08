@@ -3302,11 +3302,11 @@
   },
   {
    "nom": "Indépendant",
-   "motif": "\\b(independant\\w*|independent (consultant|contractor|advisor|professional)\\w*|^independent\\b|freelance(?!\\.com\\b)\\w*|free[- ]lance\\w*|frelance\\w*|freelancer\\w*|self[- ]?employed|auto[- ]?entrepreneur\\w*|micro[- ]?entrepreneur\\w*|business entrepreneur|entrepreneur individuel|entreprise individuelle|a (mon|son) compte|kendi isim|projet personnel)\\b|عمل خاص| ei$|^siren \\d"
+   "motif": "\\b(independant\\w*|independent (consultant|contractor|advisor|professional)\\w*|^independent\\b|freelance(?!\\.com\\b)\\w*|free[- ]lance\\w*|frelance\\w*|freelancer\\w*|self[- ]?employed|auto[- ]?entrepreneur\\w*|micro[- ]?entrepreneur\\w*|business entrepreneur|entrepreneur individuel|entreprise individuelle|a (mon|son) compte|kendi isim|projet personnel)\\b|عمل خاص| ei$|^siren \\d|^(intermittent\\w* du spectacle|(musicien\\w*|artiste|chanteu\\w*|comedien\\w*|photographe|compositeu\\w*|compositrice|danseu\\w*|graphiste|illustrat\\w*|consultant\\w*|coach|formateur|formatrice|entrepreneur\\w*)( (professionnel\\w*|independant\\w*|freelance|indep))?)$"
   },
   {
    "nom": "Non communiqué",
-   "motif": "^(confidenti\\w*|anonyme?|anonymous|stealth( startup| mode| company)?|stealth\\w*|prive|private|entreprise privee|nc|n ?/ ?a|none|aucune?|top secret|en recherche( active)?( d emploi)?|recherche d emploi|open to work|plusieurs entreprises|divers|xx+)$|^[^a-z0-9؀-ۿ一-鿿]*$"
+   "motif": "^(confidenti\\w*|anonyme?|anonymous|stealth( startup| mode| company)?|stealth\\w*|prive|private|entreprise privee|nc|n ?/ ?a|none|aucune?|top secret|en recherche( active)?( d emploi)?|recherche d emploi|open to work|plusieurs entreprises|divers|xx+)$|^[^a-z0-9؀-ۿ一-鿿]*$|^(manager|developpement commercial|business developer|chasseu\\w* de (talents?|tetes)|ssii|esn|volontariat|benevolat|benevole|you|dans le secteur (du|de la|des|de l) [a-z ]+)$"
   }
  ],
  "alias": {
