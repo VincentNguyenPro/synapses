@@ -509,6 +509,10 @@ button.lgv:focus-visible{outline:2px solid var(--accent)}
 .lgsubbtn:focus-visible{outline:2px solid var(--accent)}
 .lgsubbtn[aria-pressed="true"]{background:var(--accent-soft);color:var(--ink);font-weight:700}
 .lgsubs li span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Noms de la légende en entier, sur plusieurs lignes si besoin (« dans le secteur de la musique ») ; nombres et pourcentages alignés sur la première ligne */
+.legendbox :is(.lgl,.lgsubs li span:first-child){white-space:normal;overflow-wrap:anywhere;text-overflow:clip;line-height:1.3}
+.legendbox :is(.lg,.lgg,.lgv){align-items:baseline}
+.legendbox .lg .dot,.legendbox .lgv .dot{align-self:flex-start;margin-top:.3em}
 .lg .n{color:var(--muted)}
 .legendbox .more{font-size:12px;color:var(--muted);margin:2px 6px 0}
 .zoombar{position:absolute;right:16px;top:16px;display:flex;flex-direction:column;gap:6px;z-index:2}
