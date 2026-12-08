@@ -97,7 +97,7 @@ Propriétaire : Vincent Nguyen, Product Manager. Langue de l’interface et des 
 ## Règles de design acquises (validées avec Vincent)
 - Aucun chevauchement entre nœuds, grappes, jauges et noms de groupes (vérifier après chaque changement de disposition).
 - Branches de même longueur et groupes de même taille (`HUB_R`) autour de « Moi » ; le poids d’un groupe se lit par la teinte, la jauge, l’épaisseur de branche et le pourcentage.
-- Sélection d’un contact : il va au centre de sa grappe, ses collègues de la même entreprise forment un cercle autour de lui, ordonnés par séniorité (Junior → Dirigeant) depuis midi.
+- Sélection d’un contact : il va au centre de sa grappe, ses collègues de la même entreprise forment un cercle autour de lui, ordonnés par séniorité (Junior → Dirigeant) depuis midi. Quand « Regrouper par » et « Colorer par » sont identiques (contacts en tournesol, sans grappe), le contact s’écarte du rond de son groupe, entre 70° et 150° de l’axe extérieur de la branche (ni sur le nom du groupe, ni sur la branche de « Moi »), pour que le cercle des collègues ne touche jamais le rond agrandi pour le logo ; une grappe agrandie qui atteindrait le nom du groupe le fait masquer pendant la sélection (`lblHub`, l’étiquette « N collègues chez … » le donne).
 - Filtres et légende en lignes avec un fin trait de poids ; sélection = case cochée + fond bleuté + bordure.
 - Typographie française : apostrophe ’, guillemets « », espace insécable avant « : » et « % » (dans l’outil, posée automatiquement sur tout texte français passé par `L()` et sur les textes des données par `frNb` ; un texte écrit hors de `L()` doit l’avoir déjà).
 

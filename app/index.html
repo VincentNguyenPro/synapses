@@ -2958,13 +2958,14 @@ svg.call(zoom).on('dblclick.zoom', null).on('click', e => { if(e.target === svg.
 let nodes = [], links = [], linkSel = null, nodeSel = null, labelSel = null, countSel = null, badgeSel = null, needFit = true;
 let backHub = null; /* groupe dont la fiche était ouverte avant celle du contact (retour à sa fermeture), ou 'relance' pour la liste des contacts à relancer */
 let relanceScroll = 0; /* position dans la liste des contacts à relancer, retrouvée au retour */
-let gathered = [], collSel = null, tipSel = null, tipHub = null, tipR = 0, collLbl = null, collR = 0, selBlob = null;
+let gathered = [], collSel = null, tipSel = null, tipHub = null, tipR = 0, collLbl = null, collR = 0, selBlob = null, lblHub = null;
 /* Sélection d’un contact : il part au bout de sa branche, ses collègues forment un cercle autour de lui, puis tout revient en place */
 function releaseColleagues(){
-  if(!gathered.length && !tipHub) return;
+  if(!gathered.length && !tipHub && !lblHub) return;
   gathered.forEach(n => { if(n.homeX != null){ n.ax = n.homeX; n.ay = n.homeY; n.homeX = n.homeY = null; } });
   gathered = [];
   if(tipHub){ tipHub.extra = 0; tipHub = null; }
+  lblHub = null;
   if(selBlob){ selBlob = null; drawRings(); }
   gColl.selectAll('*').remove(); collSel = null; tipSel = null; collLbl = null; collSide = null;
   setXY(); settle(0.5); positionLabels();
@@ -3025,7 +3026,24 @@ function gatherColleagues(sn, cn){
       const R = Math.max(s.br, R0 + r + 5), L = Math.hypot(rx, ry) || 1, need = hn.r + 14 + R, f = L < need ? need / L : 1;
       sn.homeX = sn.ax; sn.homeY = sn.ay; sn.ax = hn.ax + rx * f; sn.ay = hn.ay + ry * f; gathered.push(sn);
       selBlob = {key:hn.id + '|' + s.lv, r:R, dx:rx * (f - 1), dy:ry * (f - 1)};
+      /* Grappe agrandie qui déborde jusqu’au nom du groupe : le nom est masqué pendant la sélection (la fiche et l’étiquette
+         « N collègues chez … » le donnent ; reculé, il touchait cette étiquette) */
+      const a = hn.angle ?? Math.PI / 2;
+      if(rx * f * Math.cos(a) + ry * f * Math.sin(a) + R + 6 > (hn.outer || hn.r)) lblHub = hn;
     }
+  } else if(hn && cn.length){
+    /* Contacts en tournesol autour du groupe (« Regrouper par » = « Colorer par ») : le profil s’écarte du rond dans sa propre direction
+       (le bout de la branche est pris par le nom du groupe), assez loin pour que le cercle de ses collègues ne touche ni le rond du groupe ni sa jauge */
+    const me = nodes.find(n => n.type === 'me');
+    let dx = sn.ax - hn.ax, dy = sn.ay - hn.ay, L = Math.hypot(dx, dy);
+    /* Ni vers le nom du groupe (bout de la branche, à l’extérieur) ni sur la branche qui mène à « Moi » : entre 70° et 150° de l’axe extérieur */
+    const ua = Math.atan2(hn.ay - (me ? me.fy : H() / 2), hn.ax - (me ? me.fx : W() / 2));
+    let th = L < 1e-6 ? Math.PI / 2 : Math.atan2(dy, dx) - ua;
+    th = Math.atan2(Math.sin(th), Math.cos(th));
+    const sg = th < 0 ? -1 : 1, at = Math.min(Math.max(Math.abs(th), 70 * Math.PI / 180), 150 * Math.PI / 180);
+    dx = Math.cos(ua + sg * at); dy = Math.sin(ua + sg * at); L = 1;
+    const need = hn.r + 14 + R0 + r;
+    sn.homeX = sn.ax; sn.homeY = sn.ay; sn.ax = hn.ax + dx / L * need; sn.ay = hn.ay + dy / L * need; gathered.push(sn);
   }
   const a0 = -Math.PI / 2;
   /* Collègues classés par niveau (ordre de la légende : Junior → Dirigeant pour la séniorité), depuis midi dans le sens horaire */
@@ -3168,7 +3186,7 @@ function layoutLabels(){
   const els = labelSel.nodes();
   /* Nom du groupe ouvert : dans le disque central, ou masqué pendant la sélection d’un contact (la fiche le donne, et il toucherait le cercle des collègues) */
   /* … ou masqué quand sa fiche est ouverte (la fiche le donne ; posé loin, au-delà de ses grappes, il semblait détaché) */
-  els.forEach(el => { const d = el.__data__; el.style.display = d && (hubCentered(d) || (envR(d) && /^c:/.test(state.selected || '')) || state.selected === d.id) ? 'none' : ''; });
+  els.forEach(el => { const d = el.__data__; el.style.display = d && (hubCentered(d) || (envR(d) && /^c:/.test(state.selected || '')) || state.selected === d.id || d === lblHub) ? 'none' : ''; });
   const tr = d3.zoomTransform(svg.node());
   const geos = els.map(lblGeo);
   labelRadial = hClash(geos, tr);
@@ -3541,7 +3559,7 @@ function extraColor(used){ for(let i = 0; i < 360; i++){ const c = `hsl(${Math.r
 const HUB_R = 30;
 function renderGraph(vis){
   openHubInfo = null;
-  gathered = []; tipHub = null; tipSel = null; collLbl = null; collSide = null; selBlob = null; gColl.selectAll('*').remove(); collSel = null;
+  gathered = []; tipHub = null; tipSel = null; collLbl = null; collSide = null; selBlob = null; lblHub = null; gColl.selectAll('*').remove(); collSel = null;
   nodes.forEach(n => pos.set(n.id, {x:n.x, y:n.y}));
   const dim = DIMS[state.groupBy];
   const raw = d3.rollup(vis, v => v.length, dim.get);
@@ -5338,7 +5356,7 @@ new ResizeObserver(() => {
   applyLayout(); drawRings();
   /* Si un profil est sélectionné, on reforme son cercle de collègues sur la nouvelle disposition */
   gathered.forEach(n => { n.homeX = n.homeY = null; }); gathered = [];
-  gColl.selectAll('*').remove(); collSel = null; collLbl = null; collSide = null; selBlob = null;
+  gColl.selectAll('*').remove(); collSel = null; collLbl = null; collSide = null; selBlob = null; lblHub = null;
   reapplySelection();
   /* Avant settle : en placement direct (plus de 800 contacts sur téléphone), settle dessine tout de suite et ne recadrait jamais
      (fiche refermée sur téléphone, bandeau revenu : l’étoile restait cadrée pour l’ancienne hauteur, noms du bas sous « Filtres ») */
