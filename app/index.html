@@ -3395,8 +3395,16 @@ function applyLayout(){
       /* Un seul niveau : contacts serrés en tournesol autour du groupe */
       const arr = subs.length ? subs[0].arr : [];
       const r0 = hn.r + 10 + cr, A = step * step * 1.1;
-      arr.forEach((m, i) => { const rr = Math.sqrt(r0 * r0 + (i + 0.5) * A / Math.PI), th = i * GOLDEN; local.push({x:rr * Math.cos(th), y:rr * Math.sin(th)}); ordered.push(m); });
-      hn.outer = (arr.length ? Math.sqrt(r0 * r0 + arr.length * A / Math.PI) : hn.r) + cr;
+      /* Peu de contacts (ils tiennent sur un cercle autour du rond) : angles égaux, la branche de « Moi » passant entre deux d’entre eux ;
+         sinon tournesol (angle d’or), plus serré mais aux angles irréguliers */
+      if(arr.length && arr.length <= Math.floor(2 * Math.PI * r0 / step)){
+        const n = arr.length, a0 = (hn.angle ?? -Math.PI / 2) + Math.PI + Math.PI / n;
+        arr.forEach((m, i) => { const th = a0 + i * 2 * Math.PI / n; local.push({x:r0 * Math.cos(th), y:r0 * Math.sin(th)}); ordered.push(m); });
+        hn.outer = r0 + cr;
+      } else {
+        arr.forEach((m, i) => { const rr = Math.sqrt(r0 * r0 + (i + 0.5) * A / Math.PI), th = i * GOLDEN; local.push({x:rr * Math.cos(th), y:rr * Math.sin(th)}); ordered.push(m); });
+        hn.outer = (arr.length ? Math.sqrt(r0 * r0 + arr.length * A / Math.PI) : hn.r) + cr;
+      }
     } else {
       /* Plusieurs niveaux : une grappe homogène par niveau, disposées autour du groupe */
       const g = 10, pad = 4; /* g : espace entre deux grappes ; pad : marge dessinée autour des contacts d’une grappe */
