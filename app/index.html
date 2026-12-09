@@ -2924,7 +2924,7 @@ function wrapLabel(nm, max){
     if(!best || sc < best.sc) best = {sc, a, b};
   }
   if(!best) return [nm];
-  if(Math.max(best.a.length, best.b.length) <= max * 1.6) return [best.a, best.b];
+  if(Math.max(best.a.length, best.b.length) <= max * 2) return [best.a, best.b];
   /* Plus long : lignes remplies mot à mot jusqu’à ~1,3 × max caractères */
   const lines = [];
   w.forEach(x => { const l = lines.length - 1; if(l >= 0 && (lines[l] + ' ' + x).length <= max * 1.3) lines[l] += ' ' + x; else lines.push(x); });
