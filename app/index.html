@@ -2912,7 +2912,8 @@ const NARROW_MQ = window.matchMedia('(max-width:360px), (max-height:500px) and (
 /* Texte d’exemple de la barre de recherche : plus court sur téléphone, où il ne tenait pas en entier */
 { const q = document.getElementById('q'), mq = window.matchMedia(PHONE_Q), setPh = () => { q.placeholder = mq.matches ? L('Nom, entreprise, poste…', 'Name, company, job title…') : L('Rechercher un nom, une entreprise, un poste…', 'Search a name, a company, a job title…'); };
   setPh(); mq.addEventListener('change', setPh); }
-/* Nom en une ou deux lignes d’environ max caractères, coupé entre deux mots, au plus équilibré ; une ligne trop longue reste tronquée en dernier recours */
+/* Nom en lignes d’environ max caractères, coupé entre deux mots, jamais tronqué : deux lignes au plus équilibrées si elles tiennent,
+   sinon autant de lignes que nécessaire (« CPCU - La Compagnie / Parisienne de Chauffage / Urbain ») */
 function wrapLabel(nm, max){
   if(nm.length <= max) return [nm];
   const w = nm.split(' ');
@@ -2922,9 +2923,12 @@ function wrapLabel(nm, max){
     const sc = Math.max(a.length, b.length) - (/^[&/(]/.test(b) ? 2 : 0);
     if(!best || sc < best.sc) best = {sc, a, b};
   }
-  if(!best) return [nm.length > max * 1.6 ? nm.slice(0, Math.round(max * 1.6) - 1) + '…' : nm];
-  const cut = x => x.length > max * 1.6 ? x.slice(0, Math.round(max * 1.6) - 1).trimEnd() + '…' : x;
-  return [cut(best.a), cut(best.b)];
+  if(!best) return [nm];
+  if(Math.max(best.a.length, best.b.length) <= max * 1.6) return [best.a, best.b];
+  /* Plus long : lignes remplies mot à mot jusqu’à ~1,3 × max caractères */
+  const lines = [];
+  w.forEach(x => { const l = lines.length - 1; if(l >= 0 && (lines[l] + ' ' + x).length <= max * 1.3) lines[l] += ' ' + x; else lines.push(x); });
+  return lines;
 }
 /* Curseur « Branches affichées » : nombre de groupes autour de « Moi » ; quand un groupe est ouvert dans la légende,
    il règle le nombre de grappes de ce groupe (openTop), comme « Afficher 10 grappes de plus » */
@@ -3117,7 +3121,7 @@ function positionLabels(){
        En mode radial, le nom sur une ligne dans l’axe de la branche, la part et le nombre juste dessous (sur une seule ligne,
        les noms d’un vrai réseau dépassaient de l’écran d’un téléphone en portrait) */
     const two = !labelRadial;
-    const nl = this.__nl || 1, up = nl * 1.15; /* lignes au-dessus de la part : 1 ou 2 lignes de nom */
+    const nl = this.__nl || 1, up = nl * 1.15; /* lignes au-dessus de la part : une par ligne du nom */
     /* Le décalage vertical va sur le premier morceau du nom : le drapeau s’il y en a un, sinon le nom */
     const dy0 = two ? (s > 0.3 ? 0 : s < -0.3 ? `-${up}em` : `-${up / 2}em`) : 0, hasFlag = !el.select('tspan.lblFlag').empty();
     /* Drapeau plus grand que le nom : son « em » aussi, d’où la division */
@@ -3126,7 +3130,7 @@ function positionLabels(){
     const rUp = 0.575 * nl;
     el.select('tspan.lblFlag').attr('dy', two ? (s > 0.3 ? 0 : s < -0.3 ? `-${up / fe}em` : `-${up / 2 / fe}em`) : `-${rUp / fe}em`);
     el.select('tspan.lblName').attr('dy', hasFlag ? 0 : two ? dy0 : `-${rUp}em`);
-    el.select('tspan.lblName2').attr('x', x).attr('dy', '1.15em').attr('dx', 0);
+    el.selectAll('tspan.lblName2').attr('x', x).attr('dy', '1.15em').attr('dx', 0);
     el.select('tspan.lblPct').attr('x', x).attr('dy', '1.15em').attr('dx', 0);
   });
   if(countSel) countSel.attr('x', d => d.x).attr('y', d => d.y).selectAll('tspan').attr('x', function(){ return this.parentNode.__data__.x; });
@@ -3146,8 +3150,8 @@ function lblGeo(el){
     const ck = el.textContent + '|' + (el.__nl || 1) + '|' + (el.__small ? 1 : 0), hit = LBL_W.get(ck);
     if(hit) m = hit;
     else {
-      const a1 = len('tspan.lblName:not(.lblName2)') + len('tspan.lblFlag'), a1b = len('tspan.lblName2'), a2 = len('tspan.lblPct'), a3 = len('tspan.lblN');
-      m = {w1:a1 + a1b + a2 + a3 + 4, w2:Math.max(a1, a1b, a2 + a3)};
+      const a1 = len('tspan.lblName:not(.lblName2)') + len('tspan.lblFlag'), more = [...el.querySelectorAll('tspan.lblName2')].map(t => { try { return t.getComputedTextLength() * 13 / fs; } catch(e) { return 0; } }), a1b = d3.sum(more), a2 = len('tspan.lblPct'), a3 = len('tspan.lblN');
+      m = {w1:a1 + a1b + a2 + a3 + 4, w2:Math.max(a1, ...more, a2 + a3)};
       if(m.w1 > 4 && isFinite(m.w1)){ if(LBL_W.size > 2000) LBL_W.clear(); LBL_W.set(ck, m); }
     }
     if(m.w1 > 4 && isFinite(m.w1)) el.__w13 = m; else { const n = (el.textContent || '').length * 7.4; m = {w1:n, w2:n * 0.6}; }
@@ -3185,7 +3189,7 @@ function lblOffsets(g, radial, f = 1){
   const ox = g.c * 8 * f, oy = g.s * 8 * f, w = (radial ? g.w : g.w2 ?? g.w) * f;
   /* Radial : une ligne par morceau (nom, ou début et fin du nom, puis part et nombre), de part et d’autre de l’axe */
   if(radial){ const wr = g.w2 * f, h = (7.5 * (g.nl || 1) + 8) * f, ex = ox + g.c * wr, ey = oy + g.s * wr; return {l:Math.min(ox, ex) - h, r:Math.max(ox, ex) + h, t:Math.min(oy, ey) - h, b:Math.max(oy, ey) + h}; }
-  const hh = (g.nl > 1 ? 48 : 32) * f, l = g.c > 0.3 ? 0 : g.c < -0.3 ? -w : -w / 2, t = g.s > 0.3 ? 0 : g.s < -0.3 ? -hh : -hh / 2;
+  const hh = (16 + 16 * (g.nl || 1)) * f, l = g.c > 0.3 ? 0 : g.c < -0.3 ? -w : -w / 2, t = g.s > 0.3 ? 0 : g.s < -0.3 ? -hh : -hh / 2;
   return {l:ox + l, r:ox + l + w, t:oy + t, b:oy + t + hh};
 }
 /* Vrai si deux noms horizontaux se chevaucheraient avec ce zoom */
@@ -3701,11 +3705,12 @@ function renderGraph(vis){
       /* Sur téléphone, le nom entier sur deux lignes coupées entre deux mots (« Tourisme, hôtellerie » / « & restauration ») plutôt que tronqué */
       const nm = d.others ? `${dv(d.key)} (${d.others.length})` : dv(d.key), flag = !d.others && state.groupBy === 'country' ? flagEmoji(d.key) : '';
       /* Téléphone ou zone libre du graphe de moins de 900 px de large (tablette, petit portable, légende ouverte) : noms sur deux lignes, sinon ils ne tiennent pas */
-      const lines = narrowScreen() || viewport().w < 900 ? wrapLabel(nm, 16) : [nm.length > 40 ? nm.slice(0, 39).trimEnd() + '…' : nm];
+      /* Nom long (plus de 40 caractères) : sur deux lignes ou plus, jamais tronqué (choix de Vincent du 9 décembre 2026) */
+      const lines = narrowScreen() || viewport().w < 900 ? wrapLabel(nm, 16) : nm.length > 40 ? wrapLabel(nm, 26) : [nm];
       /* Drapeau un peu plus grand que le nom, sauf sur téléphone où la place manque */
       if(flag) t.append('tspan').attr('class', 'lblFlag').style('font-size', `${flagEm()}em`).text(flag + '\u2009');
       t.append('tspan').attr('class', 'lblName').text(lines[0]);
-      if(lines[1]) t.append('tspan').attr('class', 'lblName lblName2').text(lines[1]);
+      lines.slice(1).forEach(x => t.append('tspan').attr('class', 'lblName lblName2').text(x));
       this.__nl = lines.length;
       t.append('tspan').attr('class', 'lblPct').text(pct(d.count, vis.length));
       /* Nombre de contacts à côté du nom, affiché quand le rond est trop petit à l’écran pour qu’on lise le chiffre dedans */
