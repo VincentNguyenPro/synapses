@@ -3003,6 +3003,9 @@ function collPlace(kTarget){
   const x = sn.ax ?? sn.x, y = sn.ay ?? sn.y, hub = nodes.find(n => n.id === sn.hub);
   const pad = 4 / kr; /* marge visible entre l’étiquette et ce qu’elle doit éviter */
   const circles = hub ? [{cx:hub.ax ?? hub.x, cy:hub.ay ?? hub.y, r:hub.r + 7 + pad}] : [];
+  /* … ni « Moi » (groupe seul affiché : « Moi » est juste sous le groupe), à la taille qu’il aura au zoom visé */
+  const me = nodes.find(n => n.type === 'me');
+  if(me) circles.push({cx:me.fx ?? me.x, cy:me.fy ?? me.y, r:me.r * (nodes.filter(n => n.type === 'hub').length === 1 ? 0.8 / kr : Math.max(1, 1.2 / kr)) + pad});
   let lb = null;
   const lblEl = hub && labelSel && !labelRadial ? labelSel.nodes().find(el => el.__data__ === hub) : null;
   /* Nom du groupe ramené à sa taille après le zoom (il rétrécit autour de son point d’ancrage) */
@@ -3041,13 +3044,26 @@ function gatherColleagues(sn, cn){
     if(s){
       /* Grande grappe agrandie par le cercle des collègues : elle s’écarte du rond du groupe (dans l’axe de sa branche) pour ne pas le recouvrir */
       const rc = Math.cos(hn.rot || 0), rs = Math.sin(hn.rot || 0), rx = s.cx * rc - s.cy * rs, ry = s.cx * rs + s.cy * rc;
-      const R = Math.max(s.br, R0 + r + 5), L = Math.hypot(rx, ry) || 1, need = hn.r + 14 + R, f = L < need ? need / L : 1;
-      sn.homeX = sn.ax; sn.homeY = sn.ay; sn.ax = hn.ax + rx * f; sn.ay = hn.ay + ry * f; gathered.push(sn);
-      selBlob = {key:hn.id + '|' + s.lv, r:R, dx:rx * (f - 1), dy:ry * (f - 1)};
+      const R = Math.max(s.br, R0 + r + 5), L = Math.hypot(rx, ry) || 1, need = hn.r + 14 + R, D = Math.max(L, need);
+      /* … sans toucher « Moi » ni sa branche : une grappe du côté de « Moi » (groupe seul affiché, « Moi » juste dessous) tourne
+         autour du rond du groupe jusqu’à les laisser libres (elle recouvrait « Moi » et l’étiquette « N collègues chez … ») */
+      const me = nodes.find(n => n.type === 'me'), solo = nodes.filter(n => n.type === 'hub').length === 1;
+      const mx = me ? me.fx ?? me.x : 0, my = me ? me.fy ?? me.y : 0, meR = me ? me.r * (solo ? 0.8 / Math.max(zk, 1.4) : 1) : 0;
+      const vx = mx - hn.ax, vy = my - hn.ay, l2 = vx * vx + vy * vy || 1;
+      const room = th => {
+        const px = hn.ax + D * Math.cos(th), py = hn.ay + D * Math.sin(th), t = Math.max(0, Math.min(1, ((px - hn.ax) * vx + (py - hn.ay) * vy) / l2));
+        /* Branche évitée seulement quand le groupe est seul (elle est alors courte, « Moi » juste à côté) : ailleurs, la grappe tournerait sur ses voisines */
+        return Math.min(Math.hypot(px - mx, py - my) - meR, solo ? Math.hypot(px - hn.ax - t * vx, py - hn.ay - t * vy) : Infinity) - R;
+      };
+      let th = Math.atan2(ry, rx), best = room(th);
+      if(me && best < 8) for(let k = 1; k <= 18 && best < 8; k++) for(const sg of [1, -1]){ const t2 = Math.atan2(ry, rx) + sg * k * Math.PI / 18, q = room(t2); if(q > best){ th = t2; best = q; } if(best >= 8) break; }
+      const cx = D * Math.cos(th), cy = D * Math.sin(th);
+      sn.homeX = sn.ax; sn.homeY = sn.ay; sn.ax = hn.ax + cx; sn.ay = hn.ay + cy; gathered.push(sn);
+      selBlob = {key:hn.id + '|' + s.lv, r:R, dx:cx - rx, dy:cy - ry};
       /* Grappe agrandie qui déborde jusqu’au nom du groupe : le nom est masqué pendant la sélection (la fiche et l’étiquette
          « N collègues chez … » le donnent ; reculé, il touchait cette étiquette) */
       const a = hn.angle ?? Math.PI / 2;
-      if(rx * f * Math.cos(a) + ry * f * Math.sin(a) + R + 6 > (hn.outer || hn.r)) lblHub = hn;
+      if(cx * Math.cos(a) + cy * Math.sin(a) + R + 6 > (hn.outer || hn.r)) lblHub = hn;
     }
   } else if(hn && cn.length){
     /* Contacts en tournesol autour du groupe (« Regrouper par » = « Colorer par ») : le profil s’écarte du rond dans sa propre direction
